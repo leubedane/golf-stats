@@ -101,13 +101,39 @@ export async function searchGolfCourses(query: string, options: OsmRequestOption
     }));
 }
 
-/** Searches by club name and city first, then by club name alone. */
-export async function findGolfCourses(clubName: string, city: string, options: OsmRequestOptions = {}): Promise<OsmGolfCourse[]> {
-  if (city.trim()) {
-    const found = await searchGolfCourses(`${clubName} ${city}`, options);
+const LEGAL_FORM = /(\s|^)(e\.\s?V\.|(GmbH\s)?&\s?Co\.?\s?KG|GmbH|mbH|KG|AG)(?=\s|$)/g;
+const ABBREVIATIONS: Record<string, string> = { GC: 'Golfclub', GA: 'Golfanlage', GP: 'Golfpark', GR: 'Golfresort' };
+
+/**
+ * Spellings of a club name to search OpenStreetMap for, most literal first: as given, without legal
+ * forms such as "e.V." or "GmbH" (and a trailing "GC" moved to the front: "Augsburg, GC" → "GC Augsburg"),
+ * then with "GC", "GA", "GP" or "GR" written out. Nominatim finds some courses only under one of them.
+ */
+export function osmSearchNames(clubName: string): string[] {
+  const given = clubName.replace(/\s+/g, ' ').trim();
+  let clean = given.replace(LEGAL_FORM, ' ').replace(/\s+/g, ' ').trim();
+  const reversed = /^(.+),\s*(GC|GA|GP|GR|Golfclub|Golf Club)$/.exec(clean);
+  if (reversed) clean = `${reversed[2]} ${reversed[1]}`;
+  const spelledOut = clean.replace(/^(GC|GA|GP|GR)(?=\s)/, (abbr) => ABBREVIATIONS[abbr]);
+  return [...new Set([given, clean, spelledOut])].filter(Boolean);
+}
+
+export interface FindGolfCoursesOptions extends OsmRequestOptions {
+  /** Nominatim allows one request per second, so searches wait between spellings. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/** Searches each spelling of the club name, with the city first if known, until one finds a golf course. */
+export async function findGolfCourses(clubName: string, city: string, options: FindGolfCoursesOptions = {}): Promise<OsmGolfCourse[]> {
+  const { sleep = wait, ...request } = options;
+  const names = osmSearchNames(clubName);
+  const queries = [...(city.trim() ? names.map((n) => `${n} ${city.trim()}`) : []), ...names];
+  for (const [i, query] of queries.entries()) {
+    if (i > 0) await sleep(1_100);
+    const found = await searchGolfCourses(query, request);
     if (found.length > 0) return found;
   }
-  return searchGolfCourses(clubName, options);
+  return [];
 }
 
 export function courseMapQuery(ref: OsmReference): string {

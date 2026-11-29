@@ -2,7 +2,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { MapDrawing } from '../components/MapDrawing';
-import { OsmError, fetchCourseMap, findGolfCourses, osmEditUrl, parseOsmReference, type OsmGolfCourse } from '../courses/openStreetMap';
+import {
+  OsmError,
+  fetchCourseMap,
+  findGolfCourses,
+  osmEditUrl,
+  parseOsmReference,
+  type OsmGolfCourse,
+} from '../courses/openStreetMap';
 import { db } from '../db/db';
 import { courseDisplayName } from '../domain/course';
 import { assignHoleLine, assignedHoleLines, courseOverview, holeLineLengthM, newCourseMap, unassignedHoleLines } from '../domain/courseMap';
@@ -90,12 +97,13 @@ function FindCourse({ course, t, busy, onLoad, onError }: FindProps) {
   const [results, setResults] = useState<OsmGolfCourse[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [link, setLink] = useState('');
+  const [query, setQuery] = useState(course.clubName);
 
   async function search() {
     onError('');
     setSearching(true);
     try {
-      setResults(await findGolfCourses(course.clubName, course.city));
+      setResults(await findGolfCourses(query, course.city));
     } catch (e) {
       onError(osmErrorMessage(e, t));
     } finally {
@@ -106,9 +114,25 @@ function FindCourse({ course, t, busy, onLoad, onError }: FindProps) {
   return (
     <>
       <section className="card">
-        <button className="primary" disabled={searching || busy || !course.clubName.trim()} onClick={search}>
-          {searching ? t('map.searching') : t('map.search')}
-        </button>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void search();
+          }}
+        >
+          <input
+            className="grow"
+            type="search"
+            aria-label={t('map.searchName')}
+            placeholder={t('map.searchName')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button type="submit" className="primary" disabled={searching || busy || !query.trim()}>
+            {searching ? t('map.searching') : t('map.search')}
+          </button>
+        </form>
         {results && results.length === 0 && <p className="muted">{t('map.noResults')}</p>}
         {results && results.length > 0 && (
           <ul className="list">

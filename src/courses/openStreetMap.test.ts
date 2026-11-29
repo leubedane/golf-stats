@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { OsmError, courseMapQuery, fetchCourseMap, findGolfCourses, parseOsmReference } from './openStreetMap';
+import { OsmError, courseMapQuery, fetchCourseMap, findGolfCourses, osmSearchNames, parseOsmReference } from './openStreetMap';
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -11,6 +11,25 @@ describe('parseOsmReference', () => {
     expect(parseOsmReference('r9351595')).toEqual({ type: 'relation', id: 9351595 });
     expect(parseOsmReference(' 143875366 ')).toEqual({ type: 'way', id: 143875366 });
     expect(parseOsmReference('Freiburger Golfclub')).toBeNull();
+  });
+});
+
+describe('osmSearchNames', () => {
+  it('drops legal forms from the club name', () => {
+    expect(osmSearchNames('Golf Club Ulm e.V.')).toEqual(['Golf Club Ulm e.V.', 'Golf Club Ulm']);
+    expect(osmSearchNames('Frankfurter Golf Club e. V.')[1]).toBe('Frankfurter Golf Club');
+    expect(osmSearchNames('Golfclub Schloss Monrepos GmbH')[1]).toBe('Golfclub Schloss Monrepos');
+    expect(osmSearchNames('OPEN.9 Golf Eichenried GmbH & Co. KG')[1]).toBe('OPEN.9 Golf Eichenried');
+  });
+
+  it('moves a trailing GC to the front and writes abbreviations out', () => {
+    expect(osmSearchNames('Augsburg, GC')).toEqual(['Augsburg, GC', 'GC Augsburg', 'Golfclub Augsburg']);
+    expect(osmSearchNames('GA Schopfheim')).toEqual(['GA Schopfheim', 'Golfanlage Schopfheim']);
+  });
+
+  it('gives a name without legal form or abbreviation once', () => {
+    expect(osmSearchNames('Kölner Golfclub')).toEqual(['Kölner Golfclub']);
+    expect(osmSearchNames('Golf & more')).toEqual(['Golf & more']);
   });
 });
 
@@ -42,8 +61,22 @@ describe('findGolfCourses', () => {
 
   it('retries without the city when nothing matches', async () => {
     const fetchFn = vi.fn().mockResolvedValueOnce(jsonResponse([])).mockResolvedValueOnce(jsonResponse([freiburg]));
-    expect(await findGolfCourses('Freiburger Golfclub', 'Freiburg', { fetchFn })).toHaveLength(1);
+    expect(await findGolfCourses('Freiburger Golfclub', 'Freiburg', { fetchFn, sleep: async () => {} })).toHaveLength(1);
     expect(String(fetchFn.mock.calls[1][0])).toContain('q=Freiburger+Golfclub&');
+  });
+
+  it('tries the other spellings of the club name, a second apart, until one finds a course', async () => {
+    const fetchFn = vi.fn().mockResolvedValueOnce(jsonResponse([])).mockResolvedValueOnce(jsonResponse([freiburg]));
+    const sleep = vi.fn(async () => {});
+    expect(await findGolfCourses('Freiburger Golfclub e.V.', '', { fetchFn, sleep })).toHaveLength(1);
+    expect(String(fetchFn.mock.calls[1][0])).toContain('q=Freiburger+Golfclub&');
+    expect(sleep).toHaveBeenCalledWith(1_100);
+  });
+
+  it('finds nothing when no spelling matches', async () => {
+    const fetchFn = vi.fn().mockImplementation(async () => jsonResponse([]));
+    expect(await findGolfCourses('Augsburg, GC', '', { fetchFn, sleep: async () => {} })).toEqual([]);
+    expect(fetchFn).toHaveBeenCalledTimes(3);
   });
 });
 
