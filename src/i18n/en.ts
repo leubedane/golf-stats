@@ -69,6 +69,8 @@ export const en = {
   'courses.fromApi': 'from database',
   'courses.manualSource': 'manual',
   'courses.fromPcCaddie': 'from PC CADDIE',
+  'courses.filter': 'Find a course: club, course or city',
+  'courses.noMatch': 'No saved course matches "{query}".',
   'courses.refresh': 'Refresh from database',
 
   'search.title': 'Search course',

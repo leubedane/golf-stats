@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db, getSettings } from '../db/db';
-import { courseDisplayName, validateCourse } from '../domain/course';
+import { courseDisplayName, searchCourses, validateCourse } from '../domain/course';
 import { startRound } from '../domain/round';
 import { useT } from '../i18n/i18n';
 
@@ -13,6 +13,7 @@ export function NewRoundPage() {
   const settings = useLiveQuery(() => db.settings.get('settings'));
   const lastRound = useLiveQuery(() => db.rounds.orderBy('startedAt').last());
   const [courseId, setCourseId] = useState('');
+  const [query, setQuery] = useState('');
   const [teeId, setTeeId] = useState('');
   const [startHole, setStartHole] = useState(1);
   const [holeCount, setHoleCount] = useState(18);
@@ -24,7 +25,15 @@ export function NewRoundPage() {
     setCourseId((last ?? courses[0]).id);
   }, [courses, lastRound, courseId]);
 
-  const course = courses?.find((c) => c.id === courseId);
+  const found = courses ? searchCourses(courses, query) : [];
+  // The chosen course is always one of the courses found, so the select shows what will be played.
+  const course = found.find((c) => c.id === courseId) ?? found[0];
+
+  function chooseCourse(id: string) {
+    setCourseId(id);
+    setTeeId('');
+    setStartHole(1);
+  }
   const tees = course
     ? course.tees.filter((x) => x.gender === settings?.teeGender).concat(
         course.tees.filter((x) => x.gender !== settings?.teeGender),
@@ -52,14 +61,27 @@ export function NewRoundPage() {
       <section className="card">
         <label className="field">
           <span>{t('newRound.course')}</span>
-          <select value={courseId} onChange={(e) => { setCourseId(e.target.value); setTeeId(''); setStartHole(1); }}>
-            {courses.map((c) => (
+          <input
+            type="search"
+            placeholder={t('courses.filter')}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              const next = searchCourses(courses, e.target.value);
+              if (!next.some((c) => c.id === course?.id) && next[0]) chooseCourse(next[0].id);
+            }}
+          />
+        </label>
+        {found.length === 0 && <p className="muted">{t('courses.noMatch', { query: query.trim() })}</p>}
+        <div className="field">
+          <select aria-label={t('newRound.course')} value={course?.id ?? ''} onChange={(e) => chooseCourse(e.target.value)}>
+            {found.map((c) => (
               <option key={c.id} value={c.id}>
                 {courseDisplayName(c)}
               </option>
             ))}
           </select>
-        </label>
+        </div>
         <label className="field">
           <span>{t('newRound.tee')}</span>
           <select value={tee?.id ?? ''} onChange={(e) => setTeeId(e.target.value)}>

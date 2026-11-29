@@ -71,6 +71,8 @@ export const de: Record<MessageKey, string> = {
   'courses.fromApi': 'aus Datenbank',
   'courses.manualSource': 'manuell',
   'courses.fromPcCaddie': 'von PC CADDIE',
+  'courses.filter': 'Platz finden: Club, Platz oder Ort',
+  'courses.noMatch': 'Kein gespeicherter Platz passt zu „{query}“.',
   'courses.refresh': 'Aus Datenbank aktualisieren',
 
   'search.title': 'Platz suchen',

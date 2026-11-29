@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courseDisplayName, coursePar, emptyCourse, emptyHoles, validateCourse } from './course';
+import { courseDisplayName, coursePar, emptyCourse, emptyHoles, searchCourses, validateCourse } from './course';
 import type { Course } from './types';
 
 function validCourse(): Course {
@@ -46,5 +46,34 @@ describe('course', () => {
   it('display name avoids repeating the club name', () => {
     expect(courseDisplayName({ clubName: 'GC A', courseName: 'GC A' })).toBe('GC A');
     expect(courseDisplayName({ clubName: 'GC A', courseName: 'West' })).toBe('GC A – West');
+  });
+});
+
+describe('searchCourses', () => {
+  const course = (clubName: string, courseName = '', city = '') => ({ clubName, courseName, city, country: 'Germany' });
+  const tuniberg = course('Golfclub Tuniberg', '', 'Freiburg-Munzingen');
+  const munich = course('Golfclub München-Riedhof', '1-18 Riedhof');
+  const weiss = course('GC Weißenhof');
+  const courses = [tuniberg, munich, weiss];
+
+  it('returns every Course for an empty query', () => {
+    expect(searchCourses(courses, '  ')).toEqual(courses);
+  });
+
+  it('finds a Course by any part of its club name, course name or city, ignoring case', () => {
+    expect(searchCourses(courses, 'TUNI')).toEqual([tuniberg]);
+    expect(searchCourses(courses, 'riedhof 1-18')).toEqual([munich]);
+    expect(searchCourses(courses, 'freiburg')).toEqual([tuniberg]);
+  });
+
+  it('needs every word to match', () => {
+    expect(searchCourses(courses, 'golfclub tuniberg')).toEqual([tuniberg]);
+    expect(searchCourses(courses, 'tuniberg riedhof')).toEqual([]);
+  });
+
+  it('matches umlauts and ß however they are typed', () => {
+    expect(searchCourses(courses, 'munchen')).toEqual([munich]);
+    expect(searchCourses(courses, 'muenchen')).toEqual([munich]);
+    expect(searchCourses(courses, 'weissenhof')).toEqual([weiss]);
   });
 });

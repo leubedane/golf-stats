@@ -8,6 +8,29 @@ export const courseLengthM = (tee: Tee): number =>
 export const courseDisplayName = (c: Pick<Course, 'clubName' | 'courseName'>): string =>
   !c.courseName || c.courseName === c.clubName ? c.clubName : `${c.clubName} – ${c.courseName}`;
 
+/** Lowercase without accents, umlauts as their base letter and ß as ss, so "Muenchen" finds "München". */
+function foldForSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/(?<=[aou])e/g, '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+}
+
+/** Courses whose club name, course name, city or country contain every word of the query; all for an empty query. */
+export function searchCourses<C extends Pick<Course, 'clubName' | 'courseName' | 'city' | 'country'>>(
+  courses: C[],
+  query: string,
+): C[] {
+  const words = foldForSearch(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return courses;
+  return courses.filter((c) => {
+    const text = foldForSearch([c.clubName, c.courseName, c.city, c.country].join(' '));
+    return words.every((w) => text.includes(w));
+  });
+}
+
 export function emptyHoles(count: 9 | 18): Hole[] {
   // Default stroke index: odd numbers on the front nine, even on the back (or 1..9 for nine holes).
   return Array.from({ length: count }, (_, i) => ({
