@@ -28,7 +28,7 @@ describe('database and backup', () => {
 
   it('round-trips all data through a JSON backup', async () => {
     const source = new GolfstatDb('backup-source');
-    await ensureSeeded(source);
+    await ensureSeeded(source, async () => []);
     const course = { ...emptyCourse('male'), clubName: 'GC Backup' };
     await source.courses.put(course);
     await source.rounds.put(startRound({ course, tee: course.tees[0], startHole: 1, holeCount: 18, handicap: 6.8 }));
@@ -37,7 +37,7 @@ describe('database and backup', () => {
     const json = JSON.stringify(await exportBackup(source));
 
     const target = new GolfstatDb('backup-target');
-    await ensureSeeded(target);
+    await ensureSeeded(target, async () => []);
     await target.clubs.clear();
     await importBackup(target, parseBackup(json));
     expect(await target.clubs.count()).toBe(13);

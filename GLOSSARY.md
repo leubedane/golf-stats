@@ -19,6 +19,9 @@ One hole of a Course with a par, a length per Tee and a stroke index.
 The difficulty ranking of a Hole on its Course (1 = hardest).
 _Avoid_: Hole handicap
 
+**Seed Course**:
+A Course bundled with the app and added once on first start: the hand-made Tuniberg Course and the PC CADDIE courses, which keep only the men's Schwarz, Weiß and Gelb Tees. A deleted Seed Course does not come back.
+
 **Course Map**:
 The OpenStreetMap features of a Course (Hole Lines, tees, greens, fairways, bunkers, water) stored offline as latitude/longitude, with the golfer's Hole Line assignments.
 _Avoid_: Layout, course plan, Bahnenverlauf

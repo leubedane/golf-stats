@@ -149,3 +149,18 @@ export function seedCourses(now = Date.now()): Course[] {
     },
   ];
 }
+
+/**
+ * PC CADDIE Courses bundled with the app, cleaned from a course dump by `scripts/clean-courses.mjs`
+ * (men's Schwarz, Weiß and Gelb Tees only). Loaded lazily: it is only needed once per installation.
+ */
+export async function loadPcCaddieSeedCourses(): Promise<Course[]> {
+  return (await import('./pcCaddieCourses.json')).default as Course[];
+}
+
+/** The seed Courses not stored yet: a PC CADDIE course already saved (imported or seeded) is kept as it is. */
+export function missingSeedCourses(seed: Course[], stored: Course[]): Course[] {
+  const ids = new Set(stored.map((c) => c.id));
+  const externalIds = new Set(stored.filter((c) => c.source === 'pccaddie').map((c) => c.externalId));
+  return seed.filter((c) => !ids.has(c.id) && !externalIds.has(c.externalId));
+}
